@@ -170,7 +170,7 @@ $('pointEnabled').addEventListener('change',e=>{state.pointEnabled=e.target.chec
 function toast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove('show'),2900)}
 function demo(){state=blankState();state.meta={...state.meta,company:'Empresa de ejemplo',sector:'Bodega de almacenamiento',location:'Recinto de demostración',responsible:'',area:'100',criticalZone:'Esquina norte de la bodega (ventana 2 × 2 m)'};state.rows=[{id:nextId++,material:'m0',customName:'',kg:'1000',h:'16.8',peakKg:'1000'}];state.pointEnabled=true;state.building.destination='bodegas';state.building.floors='1';state.building.builtArea='100';state.building.system='Estructura de acero con revestimientos (ejemplo sin certificación)';syncForm();toast('Ejemplo cargado: 1.000 kg de madera en 100 m², con concentración crítica.')}
 $('demoBtn').addEventListener('click',()=>{if(confirm('¿Reemplazar los datos actuales por un ejemplo de demostración?'))demo()});
-$('resetBtn').addEventListener('click',()=>{if(confirm('¿Crear un cálculo nuevo? Esto reemplazará el borrador actual; puedes exportarlo antes.')){state=blankState();syncForm();window.scrollTo({top:0,behavior:'smooth'})}});
+$('resetBtn').addEventListener('click',()=>{if(confirm('¿Crear un cálculo nuevo? Esto reemplazará el borrador actual; puedes exportarlo antes.')){state=blankState();document.getElementById('hazards').replaceChildren();syncForm();window.scrollTo({top:0,behavior:'smooth'})}});
 const download=(filename,contents,type)=>{const url=URL.createObjectURL(new Blob([contents],{type}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 const filenameSafe=s=>String(s||'estudio').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'estudio';
 $('saveBtn').addEventListener('click',()=>{download(`cargafuego_${filenameSafe(state.meta.sector)}.json`,JSON.stringify({app:'CargaFuego',version:2,exportedAt:new Date().toISOString(),...state},null,2),'application/json');toast('Proyecto exportado como JSON.')});
@@ -230,11 +230,11 @@ $('reportBtn').addEventListener('click',async()=>{
   const mode=select.value;if(mode==='pro'&&!canPro)throw Error('Permiso Pro requerido');
   const substances=mode==='pro'?Array.from(hazards.children,div=>Object.fromEntries(Array.from(div.querySelectorAll('[data-hazard]'),el=>[el.dataset.hazard,el.value]))):[];
   const r=await fetch('/api/informes/',{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf},body:JSON.stringify({mode,study:state,substances})});
-  if(r.status===403)throw Error('Permiso denegado o sesión vencida. Vuelve a iniciar sesión.');
+  if(r.status===401||r.status===403)throw Error('Permiso denegado o sesión vencida. Vuelve a iniciar sesión.');
   if(!r.ok){let m='No se pudo guardar el informe';try{m=(await r.json()).error||m}catch{}throw Error(m)}
   const result=await r.json();location.assign('/informes/'+encodeURIComponent(result.id)+'/');
  }catch(e){alert(e.message)}finally{button.disabled=false}
 });
-$('resetBtn').addEventListener('click',()=>{if(select.value==='pro')hazards.replaceChildren()});
+
 syncForm();initAccount().catch(()=>{$('reportBtn').disabled=true;alert('No se pudo verificar la cuenta. Recarga la página.')});
 })();

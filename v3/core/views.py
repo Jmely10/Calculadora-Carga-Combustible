@@ -8,6 +8,7 @@ from django.contrib.auth.models import User, Group
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import views as auth_views
 from django.core.paginator import Paginator
+from django.core.exceptions import RequestDataTooBig
 from django.http import HttpResponse,JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import render,get_object_or_404
@@ -117,6 +118,7 @@ def create_report(request):
         data=json.loads(request.body,parse_constant=lambda s: (_ for _ in ()).throw(ValueError()))
         if isinstance(data,dict) and data.get("mode")=="pro" and not pro(request.user):return error("Privilegio Pro requerido.",403)
         clean=validate(data)
+    except RequestDataTooBig:return error("Solicitud demasiado grande.",413)
     except (ValueError,TypeError,KeyError,AttributeError,RecursionError):return error("Datos inválidos: verifica superficie, masas, valores y campos de sustancias.")
     try:
         result=subprocess.run(["node",str(BASE/"engine.cjs")],input=json.dumps(clean),text=True,capture_output=True,timeout=5,check=True,env={"PATH":"/usr/local/bin:/usr/bin:/bin","TZ":"America/Santiago"})
