@@ -1,4 +1,4 @@
-import json, math, re, subprocess
+import json, math, re, subprocess, os, shutil
 from collections import defaultdict
 from pathlib import Path
 from django.contrib import admin
@@ -121,7 +121,11 @@ def create_report(request):
     except RequestDataTooBig:return error("Solicitud demasiado grande.",413)
     except (ValueError,TypeError,KeyError,AttributeError,RecursionError):return error("Datos inválidos: verifica superficie, masas, valores y campos de sustancias.")
     try:
-        result=subprocess.run(["node",str(BASE/"engine.cjs")],input=json.dumps(clean),text=True,capture_output=True,timeout=5,check=True,env={"PATH":"/usr/local/bin:/usr/bin:/bin","TZ":"America/Santiago"})
+        node=shutil.which("node")
+        if not node: raise FileNotFoundError("Node.js no está en PATH")
+        child_env={k:v for k,v in os.environ.items() if k.upper() in {"PATH","SYSTEMROOT","WINDIR","PATHEXT","TEMP","TMP","LANG","LC_ALL"}}
+        child_env["TZ"]="America/Santiago"
+        result=subprocess.run([node,str(BASE/"engine.cjs")],input=json.dumps(clean),encoding="utf-8",capture_output=True,timeout=5,check=True,env=child_env)
         calc=json.loads(result.stdout)
     except subprocess.CalledProcessError:return error("No se pudo calcular. Completa el inventario y superficie.")
     except (OSError,subprocess.TimeoutExpired,ValueError):return error("Motor de cálculo no disponible.",503)
